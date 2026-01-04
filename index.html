@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人單字庫特訓器 V4.2 (Smart Feedback)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
+        .blank-space { border-bottom: 2px solid #4f46e5; color: #4f46e5; font-weight: bold; padding: 0 4px; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col items-center py-6 px-4">
+
+    <div class="w-full max-w-md md:max-w-3xl bg-white shadow-xl rounded-2xl overflow-hidden min-h-[750px] relative flex flex-col">
+        
+        <header class="bg-white border-b border-slate-100 p-4 flex justify-between items-center z-10 sticky top-0">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-600 text-white w-8 h-8 rounded-lg flex items-center justify-center font-bold shadow-indigo-200 shadow-lg">V</div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-800 leading-tight">Vocab<span class="text-indigo-600">Bank</span></h1>
+                    <div class="text-[10px] text-slate-400">v4.2 Analysis Edition</div>
+                </div>
+            </div>
+            
+            <div class="flex bg-slate-100 p-1 rounded-lg">
+                <button onclick="goHome()" id="tab-home" class="px-3 py-1 text-xs font-medium rounded-md transition bg-white shadow text-slate-800">首頁</button>
+                <button onclick="goToMistakes()" id="tab-mistakes" class="px-3 py-1 text-xs font-medium rounded-md transition text-slate-500 hover:bg-white/50">錯題本</button>
+            </div>
+        </header>
+
+        <div class="bg-slate-50 border-b border-slate-200 grid grid-cols-4 divide-x divide-slate-200 text-center py-3">
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">總單字量</div>
+                <div class="font-bold text-slate-800 text-lg" id="stat-total">0</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">需加強</div>
+                <div class="font-bold text-red-500 text-lg" id="stat-weak">0</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">新進(3日)</div>
+                <div class="font-bold text-indigo-500 text-lg" id="stat-new">0</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">已熟練</div>
+                <div class="font-bold text-green-600 text-lg" id="stat-mastered">0</div>
+            </div>
+        </div>
+
+        <div id="view-home" class="p-6 fade-in flex-grow flex flex-col overflow-y-auto">
+            
+            <div class="mb-8">
+                <label class="block text-sm font-bold text-slate-700 mb-2 flex justify-between">
+                    <span>新增單字 (累積模式)</span>
+                    <span class="text-xs font-normal text-slate-400">支援重複偵測</span>
+                </label>
+                <textarea id="raw-input" class="w-full h-32 p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none resize-none font-mono text-sm bg-white shadow-inner mb-3" placeholder="Apple, 蘋果&#10;Banana, 香蕉"></textarea>
+                <button onclick="importWords()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl font-bold transition shadow-lg flex justify-center items-center gap-2">
+                    <span>📥 加入單字庫</span>
+                </button>
+            </div>
+
+            <hr class="border-slate-100 mb-8">
+
+            <div>
+                <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    🎮 開始測驗
+                </h3>
+
+                <div class="space-y-3 mb-6">
+                    <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50 hover:border-indigo-200 transition group">
+                        <input type="radio" name="quiz-scope" value="all" checked class="w-4 h-4 text-indigo-600 focus:ring-indigo-500 border-gray-300">
+                        <div class="ml-3 flex-1">
+                            <span class="block text-sm font-medium text-slate-700 group-hover:text-indigo-700">全範圍隨機</span>
+                        </div>
+                        <span class="text-xs bg-slate-100 text-slate-500 px-2 py-1 rounded-full" id="count-all">0</span>
+                    </label>
+
+                    <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50 hover:border-indigo-200 transition group">
+                        <input type="radio" name="quiz-scope" value="new" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500 border-gray-300">
+                        <div class="ml-3 flex-1">
+                            <span class="block text-sm font-medium text-slate-700 group-hover:text-indigo-700">新進單字 (近3日)</span>
+                        </div>
+                        <span class="text-xs bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full" id="count-new">0</span>
+                    </label>
+
+                    <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-red-50 hover:border-red-200 transition group">
+                        <input type="radio" name="quiz-scope" value="weak" class="w-4 h-4 text-red-600 focus:ring-red-500 border-gray-300">
+                        <div class="ml-3 flex-1">
+                            <span class="block text-sm font-medium text-slate-700 group-hover:text-red-700">錯題 / 不熟單字</span>
+                            <span class="block text-xs text-red-400">連對少於 2 次</span>
+                        </div>
+                        <span class="text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full" id="count-weak">0</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="startQuiz(10)" class="bg-white border border-slate-200 hover:border-indigo-500 text-slate-600 hover:text-indigo-600 py-2 rounded-lg text-sm font-medium transition">10 題</button>
+                    <button onclick="startQuiz(30)" class="bg-white border border-slate-200 hover:border-indigo-500 text-slate-600 hover:text-indigo-600 py-2 rounded-lg text-sm font-medium transition">30 題</button>
+                    <button onclick="startQuiz('all')" class="bg-indigo-600 text-white hover:bg-indigo-700 py-2 rounded-lg text-sm font-medium transition shadow-md">全部測驗</button>
+                </div>
+            </div>
+            
+            <div class="mt-auto pt-8 text-center">
+                <button onclick="clearAllData()" class="text-xs text-slate-300 hover:text-red-400 underline">清除所有資料庫</button>
+            </div>
+        </div>
+
+        <div id="view-mistakes" class="hidden p-6 fade-in flex-grow flex flex-col overflow-hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-slate-800">錯題本 (不熟單字)</h3>
+                <button onclick="startSpecificQuiz('weak')" class="text-xs bg-red-600 text-white px-3 py-1.5 rounded-lg shadow hover:bg-red-700 transition">
+                    ▶ 複習全部
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-2">💡 需連續答對 2 次才會移出此區</p>
+            <div class="bg-white border border-slate-200 rounded-xl flex-grow overflow-y-auto" id="mistake-list-container">
+                </div>
+        </div>
+
+        <div id="view-quiz" class="hidden flex-col h-full absolute inset-0 bg-white z-20">
+            <div class="px-6 py-4 flex justify-between items-center border-b border-slate-100">
+                <button onclick="endQuiz(true)" class="text-slate-400 hover:text-red-500 text-sm">✕ 結束</button>
+                <div class="font-bold text-slate-700"><span id="q-current">1</span> / <span id="q-total">10</span></div>
+            </div>
+            <div class="w-full bg-slate-100 h-1">
+                <div id="q-progress" class="bg-indigo-600 h-1 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="flex-grow flex flex-col justify-center px-6 py-4 overflow-y-auto">
+                <div class="mb-8 text-center">
+                    <span id="q-badge" class="inline-block px-2 py-1 bg-slate-100 text-slate-500 text-xs rounded mb-3">Type</span>
+                    <h2 id="q-text" class="text-2xl md:text-3xl font-bold text-slate-800 mb-2 leading-relaxed">Question</h2>
+                    <p id="q-hint" class="text-indigo-500 font-medium text-sm mt-2 min-h-[20px]"></p>
+                </div>
+                <div id="options-box" class="space-y-3 w-full max-w-lg mx-auto"></div>
+            </div>
+        </div>
+
+        <div id="view-result" class="hidden flex-col h-full absolute inset-0 bg-white z-30 p-6 overflow-y-auto">
+            <div class="text-center mt-10 mb-8">
+                <h2 class="text-2xl font-bold text-slate-800">測驗結算</h2>
+                <div class="text-5xl font-extrabold text-indigo-600 my-4" id="res-score">--%</div>
+                <p class="text-slate-500 text-sm">單字熟練度已更新</p>
+            </div>
+
+            <div id="res-mistake-box" class="hidden mb-8">
+                <h3 class="text-sm font-bold text-slate-700 mb-2">本次答題狀況</h3>
+                <ul id="res-mistake-list" class="bg-slate-50 rounded-xl p-4 space-y-2 text-sm text-slate-700"></ul>
+            </div>
+
+            <button onclick="goHome()" class="mt-auto w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-medium transition">回到首頁</button>
+        </div>
+
+    </div>
+
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-lg text-sm opacity-0 transition-opacity pointer-events-none z-50">Msg</div>
+
+    <script>
+        // --- DATA SCHEMA ---
+        let library = [];
+        let quizQueue = [];
+        let quizResultsLog = []; // { word: ..., correct: bool }
+        let quizIndex = 0;
+        let sessionScore = 0;
+
+        // --- INIT ---
+        window.onload = () => {
+            loadLibrary();
+            updateStats();
+        };
+
+        // --- 1. CORE: IMPORT (WITH DUPLICATE DETECTION) ---
+        function loadLibrary() {
+            const saved = localStorage.getItem('vt_library_v4');
+            if(saved) library = JSON.parse(saved);
+        }
+
+        function saveLibrary() {
+            localStorage.setItem('vt_library_v4', JSON.stringify(library));
+            updateStats();
+        }
+
+        function importWords() {
+            const raw = document.getElementById('raw-input').value;
+            if(!raw.trim()) return showToast("請輸入內容");
+
+            const lines = raw.split('\n');
+            let addedCount = 0;
+            let updatedCount = 0;
+            let duplicateLog = []; // To track duplicates within the specific input batch
+            let processingIds = new Set(); // Track unique IDs in THIS batch
+
+            lines.forEach((line, index) => {
+                if(!line.trim()) return;
+                
+                let newItem = parseLine(line, index);
+                if (!newItem) return; // Skip invalid lines
+
+                // Check for duplicate IN THIS BATCH
+                if (processingIds.has(newItem.id)) {
+                    duplicateLog.push(`行 ${index+1}: ${newItem.en} (清單內重複)`);
+                }
+                processingIds.add(newItem.id);
+
+                // MERGE LOGIC
+                const existingIdx = library.findIndex(w => w.id === newItem.id);
+                if (existingIdx > -1) {
+                    library[existingIdx].cn = newItem.cn;
+                    library[existingIdx].question = newItem.question;
+                    library[existingIdx].type = newItem.type;
+                    if(newItem.rawContext) library[existingIdx].rawContext = newItem.rawContext;
+                    updatedCount++;
+                } else {
+                    newItem.addedAt = Date.now();
+                    newItem.streak = 0; // New words start at 0
+                    newItem.lastResult = null;
+                    library.push(newItem);
+                    addedCount++;
+                }
+            });
+
+            saveLibrary();
+            document.getElementById('raw-input').value = "";
+            
+            // Generate Detailed Report
+            let msg = `新增 ${addedCount} 字，更新 ${updatedCount} 字`;
+            if(duplicateLog.length > 0) {
+                alert(`${msg}\n\n🔍 發現清單內有重複單字：\n${duplicateLog.slice(0, 10).join('\n')}\n(系統已自動合併)`);
+            } else {
+                showToast(msg);
+            }
+        }
+
+        function parseLine(line, index) {
+            const clozeMatch = line.match(/'([^']+)'/);
+            if (clozeMatch) {
+                let lastSep = Math.max(line.lastIndexOf(','), line.lastIndexOf('，'), line.lastIndexOf(':'), line.lastIndexOf('\t'));
+                if (lastSep === -1) return null;
+                const ans = clozeMatch[1];
+                return {
+                    id: ans.toLowerCase(),
+                    en: ans,
+                    cn: line.substring(lastSep + 1).trim(),
+                    type: 'cloze',
+                    question: line.substring(0, lastSep).trim().replace(clozeMatch[0], "______"),
+                    rawContext: line.substring(0, lastSep).trim()
+                };
+            } else {
+                let parts = line.replace('，', ',').split(/,|:|\t/);
+                if(parts.length < 2) return null;
+                const en = parts[0].trim();
+                return {
+                    id: en.toLowerCase(),
+                    en: en,
+                    cn: parts.slice(1).join(',').trim(),
+                    type: 'word',
+                    question: en
+                };
+            }
+        }
+
+        function clearAllData() {
+            if(confirm("警告：這將刪除所有單字庫與學習紀錄！")) {
+                localStorage.removeItem('vt_library_v4');
+                library = [];
+                updateStats();
+                showToast("資料庫已清空");
+            }
+        }
+
+        // --- 2. STATS & UI ---
+        function goHome() {
+            document.getElementById('view-quiz').classList.add('hidden');
+            document.getElementById('view-result').classList.add('hidden');
+            document.getElementById('view-mistakes').classList.add('hidden');
+            document.getElementById('view-home').classList.remove('hidden');
+            updateStats();
+        }
+
+        function goToMistakes() {
+            document.getElementById('view-quiz').classList.add('hidden');
+            document.getElementById('view-result').classList.add('hidden');
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('view-mistakes').classList.remove('hidden');
+        }
+
+        function updateStats() {
+            const now = Date.now();
+            const threeDays = 3 * 24 * 60 * 60 * 1000;
+            const countAll = library.length;
+            const countNew = library.filter(w => (now - w.addedAt) < threeDays).length;
+            // Weak: Streak < 2
+            const weakWords = library.filter(w => (w.streak || 0) < 2);
+            const countWeak = weakWords.length;
+            const countMastered = library.filter(w => w.streak >= 2).length;
+
+            document.getElementById('stat-total').textContent = countAll;
+            document.getElementById('stat-new').textContent = countNew;
+            document.getElementById('stat-weak').textContent = countWeak;
+            document.getElementById('stat-mastered').textContent = countMastered;
+
+            document.getElementById('count-all').textContent = countAll;
+            document.getElementById('count-new').textContent = countNew;
+            document.getElementById('count-weak').textContent = countWeak;
+
+            renderMistakeNotebook(weakWords);
+        }
+
+        function renderMistakeNotebook(weakList) {
+            const container = document.getElementById('mistake-list-container');
+            if (weakList.length === 0) {
+                container.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-slate-400 text-sm"><p>目前沒有不熟悉的單字 🎉</p></div>`;
+                return;
+            }
+            let html = '<ul class="divide-y divide-slate-100">';
+            weakList.forEach(w => {
+                const label = w.type === 'cloze' ? w.rawContext.replace(w.en, `<u>${w.en}</u>`) : w.en;
+                // STREAK INDICATOR
+                const streakDots = w.streak === 1 ? '🟢⚪' : '⚪⚪'; 
+                html += `
+                    <li class="p-4 hover:bg-slate-50 flex justify-between items-center group">
+                        <div>
+                            <div class="font-bold text-slate-700 text-sm">${label}</div>
+                            <div class="text-xs text-slate-400">${w.cn}</div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-400 block mb-1">連對進度</span>
+                            <span class="text-xs px-2 py-1 bg-slate-100 text-slate-600 rounded font-mono">${w.streak || 0}/2</span>
+                        </div>
+                    </li>
+                `;
+            });
+            html += '</ul>';
+            container.innerHTML = html;
+        }
+
+        // --- 3. QUIZ LOGIC (FIXED) ---
+        function startQuiz(count) {
+            const scope = document.querySelector('input[name="quiz-scope"]:checked').value;
+            let pool = [];
+
+            if (scope === 'all') pool = [...library];
+            else if (scope === 'new') pool = library.filter(w => (Date.now() - w.addedAt) < (3*86400000));
+            else if (scope === 'weak') pool = library.filter(w => (w.streak || 0) < 2);
+
+            if(pool.length === 0) return alert("該範圍沒有單字！");
+            if(pool.length < 4 && library.length < 4) return alert("題庫單字不足 4 個，無法產生混淆選項");
+
+            // Shuffle
+            pool.sort(() => 0.5 - Math.random());
+            const qCount = (count === 'all') ? pool.length : Math.min(count, pool.length);
+            quizQueue = pool.slice(0, qCount);
+
+            quizIndex = 0;
+            sessionScore = 0;
+            quizResultsLog = [];
+            
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('view-mistakes').classList.add('hidden');
+            document.getElementById('view-result').classList.add('hidden');
+            document.getElementById('view-quiz').classList.remove('hidden');
+
+            document.getElementById('q-total').textContent = quizQueue.length;
+            renderQuestion();
+        }
+
+        function startSpecificQuiz(type) {
+            document.querySelector(`input[value="${type}"]`).checked = true;
+            goHome(); 
+            startQuiz('all');
+        }
+
+        function renderQuestion() {
+            const item = quizQueue[quizIndex];
+            document.getElementById('q-current').textContent = quizIndex + 1;
+            document.getElementById('q-progress').style.width = `${((quizIndex) / quizQueue.length) * 100}%`;
+
+            const badge = document.getElementById('q-badge');
+            const qText = document.getElementById('q-text');
+            const qHint = document.getElementById('q-hint');
+            const box = document.getElementById('options-box');
+            
+            box.innerHTML = '';
+
+            if (item.type === 'cloze') {
+                badge.textContent = "填空";
+                badge.className = "inline-block px-2 py-1 bg-indigo-100 text-indigo-600 text-xs rounded mb-3 font-bold";
+                qText.innerHTML = item.question.replace('______', '<span class="blank-space">______</span>');
+                qHint.textContent = item.cn;
+            } else {
+                badge.textContent = "翻譯";
+                badge.className = "inline-block px-2 py-1 bg-slate-100 text-slate-500 text-xs rounded mb-3";
+                qText.textContent = item.en;
+                qHint.textContent = "";
+            }
+
+            // Options Logic
+            let options = [];
+            let correctText = item.type === 'cloze' ? item.en : item.cn;
+            let others = library.filter(w => w.id !== item.id).map(w => item.type === 'cloze' ? w.en : w.cn);
+            
+            options = getRandomSubarray(others, 3);
+            while(options.length < 3 && library.length >= 4) options.push("Sample"); // Fallback
+            options.push(correctText);
+            options.sort(() => 0.5 - Math.random());
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-xl border-2 border-slate-200 hover:border-indigo-400 bg-white transition group";
+                btn.innerHTML = `<span class="font-medium text-slate-700 group-hover:text-indigo-700">${opt}</span>`;
+                btn.onclick = () => checkAnswer(opt, correctText, item, btn);
+                box.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, correct, item, btn) {
+            const btns = document.getElementById('options-box').children;
+            for(let b of btns) b.disabled = true;
+
+            const isCorrect = (selected === correct);
+            const libItem = library.find(w => w.id === item.id);
+            
+            if(libItem) {
+                if(isCorrect) {
+                    libItem.streak = (libItem.streak || 0) + 1;
+                    libItem.lastResult = 'correct';
+                    sessionScore++;
+                    btn.className = "w-full text-left p-4 rounded-xl border-2 border-green-500 bg-green-50 text-green-800 font-bold";
+                    if(item.type === 'cloze') document.getElementById('q-text').innerHTML = item.question.replace('______', `<span class="text-green-600 underline">${item.en}</span>`);
+                } else {
+                    libItem.streak = 0; // RESET ON WRONG
+                    libItem.lastResult = 'wrong';
+                    btn.className = "w-full text-left p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-800 font-bold shake";
+                    for(let b of btns) {
+                        if(b.innerText === correct) b.className = "w-full text-left p-4 rounded-xl border-2 border-green-500 bg-green-50 text-green-800 opacity-70";
+                    }
+                }
+                // Log for result page
+                quizResultsLog.push({ word: item.en, meaning: item.cn, correct: isCorrect, newStreak: libItem.streak });
+            }
+
+            setTimeout(() => {
+                quizIndex++;
+                if(quizIndex < quizQueue.length) renderQuestion();
+                else endQuiz(false);
+            }, 1200);
+        }
+
+        function endQuiz(aborted) {
+            if(aborted && !confirm("確定結束？")) return;
+            saveLibrary();
+            
+            if(aborted) {
+                goHome();
+            } else {
+                document.getElementById('view-quiz').classList.add('hidden');
+                document.getElementById('view-result').classList.remove('hidden');
+                
+                const pct = Math.round((sessionScore / quizQueue.length) * 100);
+                document.getElementById('res-score').textContent = pct + "%";
+                
+                const box = document.getElementById('res-mistake-box');
+                const list = document.getElementById('res-mistake-list');
+                box.classList.remove('hidden');
+                list.innerHTML = '';
+                
+                quizResultsLog.forEach(log => {
+                    const statusColor = log.correct ? "text-green-600" : "text-red-500";
+                    const statusIcon = log.correct ? "✓" : "✕";
+                    const streakInfo = log.correct ? `(連對 ${log.newStreak})` : `(連對歸零)`;
+                    
+                    list.innerHTML += `
+                        <li class="flex justify-between border-b border-slate-200 pb-2 last:border-0">
+                            <div>
+                                <span class="font-bold text-slate-700">${log.word}</span>
+                                <span class="text-xs text-slate-400 mx-2">${log.meaning}</span>
+                            </div>
+                            <div class="text-xs font-bold ${statusColor} flex flex-col items-end">
+                                <span>${statusIcon} ${log.correct ? "答對" : "答錯"}</span>
+                                <span class="text-[10px] text-slate-400 font-normal">${streakInfo}</span>
+                            </div>
+                        </li>
+                    `;
+                });
+            }
+        }
+
+        function getRandomSubarray(arr, size) {
+            let shuffled = arr.slice(0), i = arr.length, temp, index;
+            while (i--) {
+                index = Math.floor((i + 1) * Math.random());
+                temp = shuffled[index];
+                shuffled[index] = shuffled[i];
+                shuffled[i] = temp;
+            }
+            return shuffled.slice(0, size);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.opacity = '1';
+            setTimeout(() => t.style.opacity = '0', 2000);
+        }
+    </script>
+</body>
+</html>
